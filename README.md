@@ -30,7 +30,8 @@ psql -f supabase/tests/auth_stub.sql -f supabase/migrations/0001_init.sql -f sup
 
 ## Go live (one-off setup)
 
-1. **Google sign-in.** Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID (Web application). Authorised redirect URI: `https://xosfuycvtenrgnfmicqs.supabase.co/auth/v1/callback`. Then Supabase → Authentication → Sign In / Providers → Google: paste the client ID and secret, and turn it on.
+0. **Database.** In a new, empty Supabase project: SQL Editor → New query → paste all of `supabase/setup/full_setup.sql` → Run. It creates every table and access rule, loads both pilot clients, and sets the admin email.
+1. **Google sign-in.** Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID (Web application). Authorised redirect URI: `https://<your-project>.supabase.co/auth/v1/callback`. Then Supabase → Authentication → Sign In / Providers → Google: paste the client ID and secret, and turn it on.
 2. **Vercel.** Import this GitHub repo. Add the variables from `.env.example` (Settings → Environment Variables). Deploy.
 3. **Supabase URLs.** Supabase → Authentication → URL Configuration: set Site URL to the Vercel address, and add `https://<your-vercel-address>/auth/callback` to Redirect URLs.
 4. **Safety net for pulls** (Vercel Hobby only runs a cron once a day): in Supabase SQL editor, schedule a `pg_cron` job that POSTs to `https://<your-vercel-address>/api/worker` every minute with header `Authorization: Bearer <CRON_SECRET>` (see docs/PLAN.md).

@@ -144,7 +144,7 @@ Set in Vercel → Project → Settings → Environment Variables. Never commit t
 
 | Variable | Where it comes from |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `https://xosfuycvtenrgnfmicqs.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API (e.g. `https://<ref>.supabase.co`) |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API keys → Publishable key |
 | `SUPABASE_SECRET_KEY` | Same page → Secret keys. Server only. Never expose to the browser. |
 | `OPENAI_API_KEY` | platform.openai.com → API keys |
