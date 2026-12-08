@@ -160,7 +160,13 @@ export function RunPanel({
           <div className="card max-w-lg w-full bg-surface text-left space-y-4">
             <h2 id="run-title" className="text-lg font-semibold">Run a new pull{preview ? ` for ${preview.client}` : ""}?</h2>
             {!preview && !error && <p className="muted">Working out the cost…</p>}
-            {preview && (
+            {preview && preview.assistants.length === 0 && (
+              <p>
+                No AI assistants are set up yet, so there is nothing to ask. An admin needs to add at least one API key in Vercel
+                (for example <code>GEMINI_API_KEY</code>) and redeploy. Nothing has been charged.
+              </p>
+            )}
+            {preview && preview.assistants.length > 0 && (
               <>
                 <p>
                   We will ask {preview.assistants.length} AI assistant{preview.assistants.length === 1 ? "" : "s"} ({preview.assistants.join(", ")}){" "}
@@ -194,7 +200,7 @@ export function RunPanel({
               </button>
               <button
                 onClick={start}
-                disabled={!preview || busy || reason.trim().length < 3}
+                disabled={!preview || preview.assistants.length === 0 || busy || reason.trim().length < 3}
                 className="rounded bg-brand text-white px-4 py-2 text-sm font-medium disabled:opacity-50"
               >
                 {busy ? "Starting…" : preview ? `Start pull (US$${preview.estimatedCostUsd.toFixed(2)})` : "Start pull"}
