@@ -93,7 +93,9 @@ async function loadActiveRun(sb: SupabaseClient, clientId: string): Promise<Acti
 
 export async function listClientCardsLive(): Promise<ClientCard[]> {
   const sb = await userClient();
-  const { data: rows } = await sb.from("clients").select(CLIENT_COLS).is("archived_at", null).order("name");
+  const { data: rows, error } = await sb.from("clients").select(CLIENT_COLS).is("archived_at", null).order("name");
+  // Fail loudly: an empty list here would wrongly tell people they have no clients.
+  if (error) throw new Error(`Could not load clients from the database: ${error.message}`);
   const { data: allPrompts } = await sb
     .from("prompts")
     .select("id, text, topic, client_id, code")
