@@ -5,7 +5,9 @@ export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 export const SUPABASE_PUBLISHABLE_KEY =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
-export const isLive = () => !!(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
+// DEMO_MODE=1 forces sample data even when the database is connected (for a demo copy of the app).
+export const isDemo = () => process.env.DEMO_MODE === "1";
+export const isLive = () => !isDemo() && !!(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
 
 export function secretKey(): string {
   const k = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;

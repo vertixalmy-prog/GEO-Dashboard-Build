@@ -11,7 +11,11 @@ export const maxDuration = 300;
 const SAMPLE_MSG = "This is sample mode. Pulls start working once the database and API keys are set up.";
 
 export async function GET(req: NextRequest) {
-  if (dataMode() === "sample") return Response.json({ error: SAMPLE_MSG }, { status: 400 });
+  if (dataMode() === "sample") {
+    const { demoPreview } = await import("@/lib/demoRun");
+    const p = demoPreview(req.nextUrl.searchParams.get("client") ?? "");
+    return p ? Response.json(p) : Response.json({ error: SAMPLE_MSG }, { status: 404 });
+  }
   const { previewPull, RunError } = await import("@/lib/live/runs");
   const slug = req.nextUrl.searchParams.get("client") ?? "";
   try {
@@ -34,7 +38,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (dataMode() === "sample") return Response.json({ error: SAMPLE_MSG }, { status: 400 });
+  if (dataMode() === "sample") {
+    // Demo: a pretend pull that fills the progress bar. Nothing is called or charged.
+    const { demoProgress, demoRunId } = await import("@/lib/demoRun");
+    const b = (await req.json().catch(() => ({}))) as { client?: unknown };
+    const p = demoProgress(demoRunId(String(b.client ?? "")));
+    return p ? Response.json(p, { status: 202 }) : Response.json({ error: SAMPLE_MSG }, { status: 404 });
+  }
   const { startPull, RunError } = await import("@/lib/live/runs");
   const { runWorkerHere } = await import("@/lib/live/kick");
   let body: { client?: unknown; reason?: unknown };

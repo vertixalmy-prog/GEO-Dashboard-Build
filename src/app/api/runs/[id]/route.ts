@@ -7,8 +7,12 @@ export const maxDuration = 300;
 // the background worker, so a pull keeps moving even if a wake-up was missed.
 
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/runs/[id]">) {
-  if (dataMode() === "sample") return Response.json({ error: "Sample mode." }, { status: 400 });
   const { id } = await ctx.params;
+  if (dataMode() === "sample") {
+    const { demoProgress } = await import("@/lib/demoRun");
+    const p = demoProgress(id);
+    return p ? Response.json(p, { headers: { "cache-control": "no-store" } }) : Response.json({ error: "We couldn't find that pull." }, { status: 404 });
+  }
   const { getProgress } = await import("@/lib/live/runs");
   const progress = await getProgress(id);
   if (!progress) return Response.json({ error: "We couldn't find that pull." }, { status: 404 });

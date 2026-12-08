@@ -14,6 +14,7 @@ interface Preview {
   skipped: string[];
   estimatedCostUsd: number;
   estimatedCostMyr: number;
+  demo?: boolean;
 }
 interface Progress {
   id: string;
@@ -29,12 +30,11 @@ interface Progress {
 
 export function RunPanel({
   slug,
-  live,
   activeRunId,
   big = false,
 }: {
   slug: string;
-  live: boolean;
+  live?: boolean;
   activeRunId: string | null;
   big?: boolean;
 }) {
@@ -123,18 +123,6 @@ export function RunPanel({
   const running = progress && ["queued", "running"].includes(progress.status);
   const finished = progress && !running;
 
-  if (!live) {
-    return (
-      <button
-        disabled
-        title="This is sample data. Pulls start working once the database and AI API keys are set up."
-        className="rounded bg-brand text-white px-4 py-2 text-sm opacity-50 cursor-not-allowed"
-      >
-        Run a new pull
-      </button>
-    );
-  }
-
   return (
     <div className={big ? "space-y-3" : "flex flex-col items-end gap-2"}>
       {!running && (
@@ -187,6 +175,11 @@ export function RunPanel({
                   Estimated cost: <b className="num">US${preview.estimatedCostUsd.toFixed(2)}</b>{" "}
                   <span className="muted num">(about RM{preview.estimatedCostMyr})</span>
                 </p>
+                {preview.demo && (
+                  <p className="rounded border border-[#fbb315] bg-[#fff8e6] px-3 py-2 text-sm">
+                    <b>Demo:</b> this is a pretend pull. No AI is asked and nothing is charged. It finishes in about 40 seconds.
+                  </p>
+                )}
                 <p className="muted text-sm">This is charged to the client as one pull. It usually takes 5 to 10 minutes. You can leave this page; the pull keeps going.</p>
                 {preview.skipped.length > 0 && (
                   <p className="text-sm">⚠️ Not included because they are not set up yet: {preview.skipped.join(", ")}.</p>
