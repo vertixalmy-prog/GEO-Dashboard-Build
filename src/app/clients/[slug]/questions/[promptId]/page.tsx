@@ -3,14 +3,10 @@ import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { SampleBanner } from "@/components/ui";
 import { ASSISTANT_ORDER, ASSISTANTS } from "@/lib/assistants";
-import { getDashboard, listClients } from "@/lib/data";
+import { getQuestion } from "@/lib/data";
 import { fmtDate, fmtPct, ordinal } from "@/lib/format";
 import { brandPattern } from "@/lib/scoring/score";
 import type { Brand, ScoredAnswer } from "@/lib/types";
-
-export function generateStaticParams() {
-  return listClients().flatMap((c) => c.prompts.map((p) => ({ slug: c.slug, promptId: p.id })));
-}
 
 /** Highlight brand names in an answer. Client in blue, competitors in grey. */
 function highlight(text: string, client: Brand, competitors: Brand[]): ReactNode[] {
@@ -56,32 +52,35 @@ function AnswerCard({ a, clientName, client, competitors }: { a: ScoredAnswer; c
 
 export default async function QuestionPage({ params }: PageProps<"/clients/[slug]/questions/[promptId]">) {
   const { slug, promptId } = await params;
-  const d = getDashboard(slug);
-  const prompt = d?.client.prompts.find((p) => p.id === promptId);
-  if (!d || !prompt) notFound();
-  const { client } = d;
-  const run = d.runs[d.runs.length - 1];
-  const prevRun = d.runs.length > 1 ? d.runs[d.runs.length - 2] : null;
-  const stats = d.latest.byPrompt.find((p) => p.promptId === promptId)!;
-  const prevStats = d.previous?.byPrompt.find((p) => p.promptId === promptId);
-  const answers = run.answers.filter((a) => a.promptId === promptId);
+  const q = await getQuestion(slug, promptId);
+  if (!q) notFound();
+  const { client, prompt, answers, prevAnswers, stats, prevStats, runStartedAt, prevRunStartedAt } = q;
+  if (!stats) {
+    return (
+      <div className="space-y-6">
+        <Link href={`/clients/${client.slug}`} className="text-sm text-brand">← {client.name} dashboard</Link>
+        <h1 className="text-2xl font-semibold">&ldquo;{prompt.text}&rdquo;</h1>
+        <p className="card">This question has no answers yet. Run a pull from the {client.name} dashboard to collect them.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      {run.isSample && <SampleBanner />}
+      {q.isSample && <SampleBanner />}
       <div>
         <Link href={`/clients/${client.slug}`} className="text-sm text-brand">← {client.name} dashboard</Link>
         <h1 className="text-2xl font-semibold mt-1">&ldquo;{prompt.text}&rdquo;</h1>
         <p className="muted text-sm mt-1">
-          {prompt.topic} · run on {fmtDate(run.startedAt)} · {client.brand.name} mentioned in {fmtPct(stats.clientMentionRate)} of answers
-          {prevStats && ` (last run: ${fmtPct(prevStats.clientMentionRate)})`}
+          {prompt.topic} · pulled on {fmtDate(runStartedAt)} · {client.brand.name} mentioned in {fmtPct(stats.clientMentionRate)} of answers
+          {prevStats && ` (last pull: ${fmtPct(prevStats.clientMentionRate)})`}
           {stats.leader && ` · ${stats.leader.brand} mentioned in ${fmtPct(stats.leader.mentionRate)}`}
         </p>
       </div>
 
       {ASSISTANT_ORDER.filter((id) => answers.some((a) => a.assistant === id)).map((id) => {
         const mine = answers.filter((a) => a.assistant === id).sort((x, y) => x.repeat - y.repeat);
-        const prev = prevRun?.answers.filter((a) => a.promptId === promptId && a.assistant === id).sort((x, y) => x.repeat - y.repeat) ?? [];
+        const prev = prevAnswers.filter((a) => a.assistant === id).sort((x, y) => x.repeat - y.repeat);
         return (
           <section key={id} className="card">
             <h2 className="font-semibold">{ASSISTANTS[id].label}</h2>
@@ -93,7 +92,7 @@ export default async function QuestionPage({ params }: PageProps<"/clients/[slug
             </div>
             {prev.length > 0 && (
               <details className="mt-3">
-                <summary className="text-sm text-brand cursor-pointer">Show answers from the previous run ({fmtDate(prevRun!.startedAt)})</summary>
+                <summary className="text-sm text-brand cursor-pointer">Show answers from the previous pull ({fmtDate(prevRunStartedAt!)})</summary>
                 <div className="grid gap-3 md:grid-cols-3 mt-3">
                   {prev.map((a) => (
                     <Fragment key={a.repeat}>

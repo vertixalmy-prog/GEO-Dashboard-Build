@@ -1,7 +1,7 @@
 -- GEO Dashboard: initial schema.
 -- Every row of client work carries client_id, and Row Level Security makes sure people
 -- only see clients they are a member of. Admins see everything.
--- Not applied yet: slice 2 applies this to the Supabase project.
+-- Applied to the "GEO Dashboard" Supabase project (ap-southeast-1) on 8 Dec 2026.
 
 create extension if not exists pgcrypto;
 

@@ -27,14 +27,16 @@ _Last updated 8 Dec 2026 (decisions added)._
 ### Decisions so far
 
 - **Claude model:** Claude Sonnet 5.5, the model most free claude.ai users get, so results match what the public sees (about US$0.045 per answer). Change with `CLAUDE_MODEL`.
-- **Run frequency:** recommended weekly scheduled runs plus on-demand runs after big news. About **US$47 (RM206) per client a month**. At 4–5 runs a week it would be about US$211 (RM927). The schedule is a per-client setting, so it can change later without code.
+- **Pulls are on demand, billed to the client per pull (decided 8 Dec).** Every pull records who asked, the reason or billing reference, an estimate up front, and the actual cost per assistant when it ends. The Costs page lists every pull with a "Billed / Not billed yet / Not billable" column and a CSV download for finance. A pilot pull (540 answers) costs about **US$10.80 (RM48)**.
+- **Run frequency (if a client wants a regular schedule):** weekly scheduled runs plus on-demand runs after big news. About **US$47 (RM206) per client a month**. At 4–5 runs a week it would be about US$211 (RM927). The schedule is a per-client setting, so it can change later without code.
 - **Hosting for the pilot:** start on free tiers (Vercel Hobby, Supabase Free). See the risks below for when we must upgrade.
-- **Login domain:** set with `ALLOWED_EMAIL_DOMAINS`, so it can be filled in once confirmed.
+- **Login:** Google sign-in, only for **wearevx.com** and **vertixal.com** addresses. Enforced inside the database (`app_settings.allowed_email_domains`), so it cannot be bypassed from the browser. Named admin emails go in `app_settings.admin_emails`.
+- **Database:** dedicated Supabase project `geo-dashboard` (Singapore region), free plan. Tables, access rules and both pilot clients (30 questions each) are loaded.
 
 ### Still open
 
-- The exact agency email domain for login (for example `vertixal.com`).
-- OK to create the tables in Supabase and connect the repo to Vercel.
+- Turn on Google sign-in in Supabase and connect the repo to Vercel (steps in the README).
+- Which emails are admins, and who belongs to each client team.
 
 ### How long a report stays fresh
 
@@ -90,11 +92,14 @@ Assistant adapters: OpenAI · Gemini · Perplexity · Anthropic · DeepSeek · S
 ### 100 people at once
 
 - Dashboards read a cached summary (`runs.summary`) written once at the end of each run, so opening a dashboard is one or two small queries, not 540 rows of maths.
-- Only one active run per client (database unique index), so two people pressing Run does not double the cost. On-demand runs are rate-limited per person, and each client has a monthly budget cap.
+- Only one active pull per client (database unique index), so two people pressing Run does not double the cost; the second person is taken to the running pull's progress. Each person can start at most 5 pulls an hour, and a client can have an optional monthly budget cap that blocks a pull which would go over it.
+- Only one worker runs at a time (a lease row in `worker_leases`), so all pulls share one set of vendor rate limits. Two pulls at once still finish, but each takes longer.
 - The website check is shared: if 20 people open a dashboard at once, it runs once and the result is reused for 6 hours.
 - Supabase's connection pooler handles many short serverless connections.
 
-### Data model (`supabase/migrations/0001_init.sql`)
+### Data model (`supabase/migrations/`)
+
+Migrations: `0001_init` (tables, queue, access rules), `0002_runs_billing` (domains, admin emails, prompt codes, billing columns, `run_billing` view, `finish_task`), `0003_tighten_function_access`, `0004_worker_lease`, `0005_billing_columns_only` (signed-in people may only change the two billing columns on a pull, and can only start pulls through the server). Seed: `supabase/seed/pilot_clients.sql`.
 
 | Table | What it holds |
 |---|---|
@@ -139,15 +144,15 @@ Set in Vercel → Project → Settings → Environment Variables. Never commit t
 
 | Variable | Where it comes from |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API |
-| `SUPABASE_SERVICE_ROLE_KEY` | Same page. Server only. Never expose to the browser. |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://xosfuycvtenrgnfmicqs.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API keys → Publishable key |
+| `SUPABASE_SECRET_KEY` | Same page → Secret keys. Server only. Never expose to the browser. |
 | `OPENAI_API_KEY` | platform.openai.com → API keys |
 | `GEMINI_API_KEY` | aistudio.google.com → Get API key (needs billing on for paid limits) |
 | `PERPLEXITY_API_KEY` | perplexity.ai → Settings → API |
 | `ANTHROPIC_API_KEY` | platform.claude.com → API keys |
 | `DEEPSEEK_API_KEY` | platform.deepseek.com → API keys |
 | `SERPAPI_API_KEY` | serpapi.com → Dashboard |
-| `ALLOWED_EMAIL_DOMAINS` | The agency email domain(s), comma-separated. Only these can log in. |
 | `CRON_SECRET` | Any long random string. Protects the worker route. |
 
 ### Running costs (estimates, 8 Dec 2026 prices)

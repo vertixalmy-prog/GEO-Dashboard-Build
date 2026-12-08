@@ -5,18 +5,35 @@ import { FixesAndReadiness } from "@/components/FixesAndReadiness";
 import { PrintButton } from "@/components/PrintButton";
 import { AlertList, Kpi, SampleBanner, Section } from "@/components/ui";
 import { ASSISTANTS } from "@/lib/assistants";
-import { getDashboard, listClients } from "@/lib/data";
+import { RunPanel } from "@/components/RunPanel";
+import { dataMode, getDashboard } from "@/lib/data";
 import { fmtDate, fmtPct, ordinal, signed } from "@/lib/format";
-
-export function generateStaticParams() {
-  return listClients().map((c) => ({ slug: c.slug }));
-}
 
 export default async function ClientDashboard({ params }: PageProps<"/clients/[slug]">) {
   const { slug } = await params;
-  const d = getDashboard(slug);
+  const d = await getDashboard(slug);
   if (!d) notFound();
   const { client, latest, previous, history } = d;
+  const live = dataMode() === "live";
+
+  if (!latest) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <Link href="/" className="text-sm text-brand">← All clients</Link>
+          <h1 className="text-2xl font-semibold mt-1">{client.name}</h1>
+        </div>
+        <section className="card space-y-3">
+          <h2 className="text-lg font-semibold">No pulls yet</h2>
+          <p>
+            A pull asks the AI assistants all {client.prompts.length} questions for {client.name}, {client.schedule.repeats} times each,
+            and turns the answers into this dashboard. It takes about 5 to 10 minutes.
+          </p>
+          <RunPanel slug={client.slug} live={live} activeRunId={d.activeRun?.id ?? null} big />
+        </section>
+      </div>
+    );
+  }
 
   const me = latest.brands.find((b) => b.isClient)!;
   const prevMe = previous?.brands.find((b) => b.isClient);
@@ -49,13 +66,7 @@ export default async function ClientDashboard({ params }: PageProps<"/clients/[s
         </div>
         <div className="flex gap-2 no-print">
           <PrintButton />
-          <button
-            disabled
-            title="Running new answers needs the AI API keys. This arrives in the next update."
-            className="rounded bg-brand text-white px-4 py-2 text-sm opacity-50 cursor-not-allowed"
-          >
-            Run now
-          </button>
+          <RunPanel slug={client.slug} live={live} activeRunId={d.activeRun?.id ?? null} />
         </div>
       </div>
 
