@@ -93,32 +93,36 @@ async function loadActiveRun(sb: SupabaseClient, clientId: string): Promise<Acti
 
 export async function listClientCardsLive(): Promise<ClientCard[]> {
   const sb = await userClient();
-  const { data: rows, error } = await sb.from("clients").select(CLIENT_COLS).is("archived_at", null).order("name");
+  const [clientsRes, promptsRes] = await Promise.all([
+    sb.from("clients").select(CLIENT_COLS).is("archived_at", null).order("name"),
+    sb.from("prompts").select("id, text, topic, client_id, code").eq("active", true).order("code", { ascending: true, nullsFirst: false }),
+  ]);
   // Fail loudly: an empty list here would wrongly tell people they have no clients.
-  if (error) throw new Error(`Could not load clients from the database: ${error.message}`);
-  const { data: allPrompts } = await sb
-    .from("prompts")
-    .select("id, text, topic, client_id, code")
-    .eq("active", true)
-    .order("code", { ascending: true, nullsFirst: false });
-  const cards: ClientCard[] = [];
-  for (const row of (rows ?? []) as ClientRow[]) {
-    const history = await loadHistory(sb, row.id, 2);
-    const { count } = await sb
-      .from("alerts")
-      .select("id", { count: "exact", head: true })
-      .eq("client_id", row.id)
-      .in("severity", ["critical", "serious"])
-      .is("acknowledged_at", null)
-      .eq("run_id", history[history.length - 1]?.id ?? "00000000-0000-0000-0000-000000000000");
-    cards.push({
-      client: toClientConfig(row, ((allPrompts ?? []) as (PromptRow & { client_id: string })[]).filter((p) => p.client_id === row.id)),
-      latest: history[history.length - 1]?.summary ?? null,
-      previous: history.length > 1 ? history[history.length - 2].summary : null,
-      urgentAlerts: count ?? 0,
-    });
-  }
-  return cards;
+  if (clientsRes.error) throw new Error(`Could not load clients from the database: ${clientsRes.error.message}`);
+  const allPrompts = (promptsRes.data ?? []) as (PromptRow & { client_id: string })[];
+  // One small set of queries per client, all at the same time rather than one after another.
+  return Promise.all(
+    ((clientsRes.data ?? []) as ClientRow[]).map(async (row) => {
+      const history = await loadHistory(sb, row.id, 2);
+      const latestId = history[history.length - 1]?.id;
+      let urgent = 0;
+      if (latestId) {
+        const { count } = await sb
+          .from("alerts")
+          .select("id", { count: "exact", head: true })
+          .eq("run_id", latestId)
+          .in("severity", ["critical", "serious"])
+          .is("acknowledged_at", null);
+        urgent = count ?? 0;
+      }
+      return {
+        client: toClientConfig(row, allPrompts.filter((p) => p.client_id === row.id)),
+        latest: history[history.length - 1]?.summary ?? null,
+        previous: history.length > 1 ? history[history.length - 2].summary : null,
+        urgentAlerts: urgent,
+      };
+    }),
+  );
 }
 
 export async function getDashboardLive(slug: string): Promise<Dashboard | undefined> {

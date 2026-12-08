@@ -26,8 +26,10 @@ export function adminClient() {
   return createClient(SUPABASE_URL, secretKey(), { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export async function currentUser() {
+/** Who is signed in, for display. Checks the session token locally where possible (no extra network trip). */
+export async function currentUser(): Promise<{ id: string; email: string | null } | null> {
   const sb = await userClient();
-  const { data } = await sb.auth.getUser();
-  return data.user ?? null;
+  const { data } = await sb.auth.getClaims();
+  const c = data?.claims;
+  return c?.sub ? { id: c.sub, email: (c.email as string | undefined) ?? null } : null;
 }
