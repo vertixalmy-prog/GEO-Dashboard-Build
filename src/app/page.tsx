@@ -5,16 +5,30 @@ import { fmtDate, fmtPct, ordinal, signed } from "@/lib/format";
 
 export default async function Home() {
   const cards = await listClientCards();
+  let canAdd = false;
+  if (dataMode() === "live") {
+    const { isAdminUser } = await import("@/lib/live/clients");
+    canAdd = await isAdminUser();
+  }
   return (
     <div>
       {dataMode() === "sample" && <SampleBanner />}
-      <h1 className="text-2xl font-semibold">Clients</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Clients</h1>
+        {canAdd && (
+          <Link href="/clients/new" className="rounded bg-brand text-white font-medium px-4 py-2 text-sm">
+            + Add a client
+          </Link>
+        )}
+      </div>
       <p className="muted mt-1 mb-6">Pick a client to see how AI assistants talk about them and what to fix.</p>
       {cards.length === 0 && (
         <div className="card">
           <h2 className="font-semibold">You don&apos;t have any clients yet</h2>
           <p className="mt-1">
-            You only see clients you have been added to. Ask the GEO admin or the client lead to add you, then reload this page.
+            {canAdd
+              ? "Press \"Add a client\" to set up your first one."
+              : "You only see clients you have been added to. Ask the GEO admin or the client lead to add you, then reload this page."}
           </p>
         </div>
       )}
@@ -64,9 +78,6 @@ export default async function Home() {
           );
         })}
       </div>
-      <p className="muted text-sm mt-8">
-        Adding new clients from this screen comes in a later update. For now, ask the GEO admin to add one.
-      </p>
     </div>
   );
 }
