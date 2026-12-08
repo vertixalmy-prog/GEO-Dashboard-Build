@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+/* Palette: reference data-viz palette (light). Status colours are reserved for alerts. */
+:root {
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --brand: #257de0;      /* the client */
+  --other: #a3a3a3;      /* competitors */
+  --pos: #257de0;        /* diverging: positive */
+  --neu: #d4d4d4;        /* diverging: neutral midpoint */
+  --neg: #ec4647;        /* diverging: negative */
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --good-ink: #006c10;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-grid: var(--grid);
+  --color-brand: var(--brand);
+  --color-other: var(--other);
+  --color-good-ink: var(--good-ink);
+  --color-critical: var(--critical);
+}
+
+html { color-scheme: light; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.card { background: var(--surface); border: 1px solid var(--grid); border-radius: 12px; padding: 20px; }
+.muted { color: var(--ink-2); }
+.num { font-variant-numeric: tabular-nums; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .card { break-inside: avoid; }
+}
