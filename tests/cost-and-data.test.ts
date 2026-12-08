@@ -49,6 +49,9 @@ describe("provider error handling", () => {
     expect(classifyStatus(429, "OpenAI").kind).toBe("retry");
     expect(classifyStatus(503, "OpenAI").kind).toBe("retry");
     expect(classifyStatus(400, "OpenAI").kind).toBe("fatal");
+    expect(classifyStatus(400, "Google Gemini", "API key not valid. Please pass a valid API key.").kind).toBe("config");
+    expect(classifyStatus(404, "Google Gemini", "models/x is not found").kind).toBe("config");
+    expect(classifyStatus(400, "OpenAI", "bad field").message).toContain("bad field");
   });
   it("backs off and respects Retry-After", () => {
     expect(backoffMs(0)).toBeLessThanOrEqual(1000);

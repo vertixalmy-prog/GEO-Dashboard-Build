@@ -12,14 +12,42 @@ export class ProviderError extends Error {
   }
 }
 
-export function classifyStatus(status: number, vendor: string): ProviderError {
-  if (status === 401 || status === 403)
+export function classifyStatus(status: number, vendor: string, detail = ""): ProviderError {
+  const d = detail.toLowerCase();
+  // Google answers a bad key with 400 "API key not valid", not 401.
+  if (status === 401 || status === 403 || d.includes("api key not valid") || d.includes("api_key_invalid"))
     return new ProviderError(`${vendor} rejected our API key. An admin needs to check the key in settings.`, "config", status);
   if (status === 402)
     return new ProviderError(`${vendor} says the account is out of credit. An admin needs to top it up.`, "config", status);
   if (status === 429) return new ProviderError(`${vendor} is busy (rate limit). We will retry automatically.`, "retry", status);
   if (status >= 500) return new ProviderError(`${vendor} had a temporary problem. We will retry automatically.`, "retry", status);
-  return new ProviderError(`${vendor} returned an unexpected error (${status}).`, "fatal", status);
+  // A missing model is a settings problem: every call would fail the same way.
+  if (status === 404)
+    return new ProviderError(
+      `${vendor} does not recognise the AI model we asked for. An admin needs to update the model name in settings.${detail ? ` (${vendor} said: ${detail})` : ""}`,
+      "config",
+      status,
+    );
+  return new ProviderError(
+    `${vendor} returned an unexpected error (${status}).${detail ? ` ${vendor} said: ${detail}` : ""}`,
+    "fatal",
+    status,
+  );
+}
+
+/** The vendor's own short error message, if any, so admins can see what went wrong. Never includes our key. */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const raw = await res.text();
+    let msg = raw;
+    try {
+      const j = JSON.parse(raw) as { error?: { message?: string } | string; message?: string };
+      msg = (typeof j.error === "string" ? j.error : j.error?.message) ?? j.message ?? raw;
+    } catch {}
+    return msg.replace(/\s+/g, " ").trim().slice(0, 200);
+  } catch {
+    return "";
+  }
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -51,7 +79,7 @@ export async function postJson<T>(
         signal: ctrl.signal,
       });
       if (res.ok) return (await res.json()) as T;
-      const err = classifyStatus(res.status, vendor);
+      const err = classifyStatus(res.status, vendor, await errorDetail(res));
       if (err.kind !== "retry" || attempt === retries) throw err;
       lastErr = err;
       await sleep(backoffMs(attempt, res.headers.get("retry-after")));

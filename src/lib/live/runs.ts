@@ -33,6 +33,8 @@ export interface RunProgress {
   costUsd: number;
   createdAt: string;
   finishedAt: string | null;
+  /** Why answers failed, most common first (only once the pull has finished with failures). */
+  problems: string[];
 }
 
 /** What a pull for this client would cover and cost right now. */
@@ -169,6 +171,7 @@ export async function startPull(slug: string, reason: string): Promise<RunProgre
     costUsd: 0,
     createdAt: run.created_at,
     finishedAt: null,
+    problems: [],
   };
 }
 
@@ -183,7 +186,24 @@ export async function getProgress(runId: string): Promise<RunProgress | null> {
     .maybeSingle();
   if (!data) return null;
   const c = data.clients as unknown as { slug: string } | null;
+  // The user can see this run (RLS above), so it is safe to read its error messages with the admin client.
+  let problems: string[] = [];
+  if (["failed", "partial"].includes(data.status) && data.failed_tasks > 0) {
+    const { data: errs } = await adminClient()
+      .from("run_tasks")
+      .select("assistant, last_error")
+      .eq("run_id", runId)
+      .eq("status", "failed")
+      .limit(1000);
+    const counts = new Map<string, number>();
+    for (const e of errs ?? []) {
+      const msg = `${e.last_error ?? "Unknown error."}`;
+      counts.set(msg, (counts.get(msg) ?? 0) + 1);
+    }
+    problems = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, n]) => `${m} (${n} answers)`);
+  }
   return {
+    problems,
     id: data.id,
     clientSlug: c?.slug ?? "",
     status: data.status as RunStatus,

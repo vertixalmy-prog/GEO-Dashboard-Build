@@ -69,7 +69,7 @@ interface GeminiResponse {
 }
 const gemini: Provider = async ({ prompt, market }) => {
   const key = requireKey("gemini");
-  const model = env("GEMINI_MODEL") ?? "gemini-3.5-flash";
+  const model = env("GEMINI_MODEL") ?? "gemini-3.8-flash";
   const r = await postJson<GeminiResponse>(
     "Google Gemini",
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
