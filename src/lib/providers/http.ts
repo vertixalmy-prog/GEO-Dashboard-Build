@@ -19,7 +19,16 @@ export function classifyStatus(status: number, vendor: string, detail = ""): Pro
     return new ProviderError(`${vendor} rejected our API key. An admin needs to check the key in settings.`, "config", status);
   if (status === 402)
     return new ProviderError(`${vendor} says the account is out of credit. An admin needs to top it up.`, "config", status);
-  if (status === 429) return new ProviderError(`${vendor} is busy (rate limit). We will retry automatically.`, "retry", status);
+  if (status === 429) {
+    // A daily allowance (or one of zero, e.g. a feature the free plan doesn't include) won't recover by retrying in a minute.
+    if (/limit: ?0\b|perday|per day|daily/i.test(detail))
+      return new ProviderError(
+        `${vendor} says this account's allowance is used up or doesn't cover this. An admin needs to check the plan and billing for this key. (${vendor} said: ${detail})`,
+        "config",
+        status,
+      );
+    return new ProviderError(`${vendor} is busy (rate limit). We will retry automatically.${detail ? ` (${vendor} said: ${detail})` : ""}`, "retry", status);
+  }
   if (status >= 500) return new ProviderError(`${vendor} had a temporary problem. We will retry automatically.`, "retry", status);
   // A missing model is a settings problem: every call would fail the same way.
   if (status === 404)

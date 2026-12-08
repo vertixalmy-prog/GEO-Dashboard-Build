@@ -47,6 +47,9 @@ describe("provider error handling", () => {
   it("explains errors in plain words", () => {
     expect(classifyStatus(401, "OpenAI").kind).toBe("config");
     expect(classifyStatus(429, "OpenAI").kind).toBe("retry");
+    expect(classifyStatus(429, "Google Gemini", "Quota exceeded for metric: GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit: 20").kind).toBe("config");
+    expect(classifyStatus(429, "Google Gemini", "Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: x").kind).toBe("config");
+    expect(classifyStatus(429, "Google Gemini", "Resource exhausted. Please try again later.").kind).toBe("retry");
     expect(classifyStatus(503, "OpenAI").kind).toBe("retry");
     expect(classifyStatus(400, "OpenAI").kind).toBe("fatal");
     expect(classifyStatus(400, "Google Gemini", "API key not valid. Please pass a valid API key.").kind).toBe("config");
