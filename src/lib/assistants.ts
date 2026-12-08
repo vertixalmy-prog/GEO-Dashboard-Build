@@ -33,7 +33,8 @@ export const ASSISTANTS: Record<AssistantId, AssistantInfo> = {
     method: "Official API with Grounding with Google Search turned on.",
     envKey: "GEMINI_API_KEY",
     estCostPerAnswerUsd: 0.03,
-    maxConcurrency: 8,
+    // Kept low so the free tier's per-minute limit isn't hit all at once.
+    maxConcurrency: 4,
   },
   perplexity: {
     id: "perplexity",

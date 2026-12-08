@@ -24,6 +24,7 @@ interface Progress {
   costUsd: number;
   estimatedCostUsd: number | null;
   createdAt: string;
+  problems?: string[];
 }
 
 export function RunPanel({
@@ -153,6 +154,16 @@ export function RunPanel({
             "❌ This pull failed: fewer than half the answers came back. Nothing below changed. Try again later, or tell the GEO admin."}
           {progress.status === "cancelled" && "This pull was cancelled."}
         </p>
+      )}
+      {finished && (progress.problems?.length ?? 0) > 0 && (
+        <div className="text-sm text-left">
+          <p className="font-medium">What went wrong:</p>
+          <ul className="list-disc pl-5">
+            {progress.problems!.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {open && (
