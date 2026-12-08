@@ -4,8 +4,17 @@ import type { ReactNode } from "react";
 export function SampleBanner() {
   return (
     <div role="note" className="mb-6 rounded-lg border border-[#fbb315] bg-[#fff8e6] px-4 py-3 text-sm">
-      <strong>Sample data.</strong> These numbers are made up so you can try the dashboard. Real AI answers appear
-      once the API keys are added. Do not send sample numbers to a client.
+      {process.env.DEMO_MODE === "1" ? (
+        <>
+          <strong>Demo with sample data.</strong> The numbers are made up to show how the dashboard works. No AI is asked and
+          nothing is charged. Do not quote these numbers as real results.
+        </>
+      ) : (
+        <>
+          <strong>Sample data.</strong> These numbers are made up so you can try the dashboard. Real AI answers appear
+          once the API keys are added. Do not send sample numbers to a client.
+        </>
+      )}
     </div>
   );
 }
