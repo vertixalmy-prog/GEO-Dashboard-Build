@@ -6,6 +6,8 @@ import { dataMode } from "@/lib/data";
 // GET  /api/runs?client=<slug>  what a pull would cover and cost (shown in the confirm box)
 // POST /api/runs {client, reason}  start a pull
 
+export const maxDuration = 300;
+
 const SAMPLE_MSG = "This is sample mode. Pulls start working once the database and API keys are set up.";
 
 export async function GET(req: NextRequest) {
@@ -34,7 +36,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (dataMode() === "sample") return Response.json({ error: SAMPLE_MSG }, { status: 400 });
   const { startPull, RunError } = await import("@/lib/live/runs");
-  const { kickWorker } = await import("@/lib/live/kick");
+  const { runWorkerHere } = await import("@/lib/live/kick");
   let body: { client?: unknown; reason?: unknown };
   try {
     body = await req.json();
@@ -43,8 +45,7 @@ export async function POST(req: NextRequest) {
   }
   try {
     const run = await startPull(String(body.client ?? ""), String(body.reason ?? ""));
-    const origin = req.nextUrl.origin;
-    after(() => kickWorker(origin));
+    after(runWorkerHere);
     return Response.json(run, { status: 201 });
   } catch (e) {
     if (e instanceof RunError) return Response.json({ error: e.message, ...e.extra }, { status: e.status });
