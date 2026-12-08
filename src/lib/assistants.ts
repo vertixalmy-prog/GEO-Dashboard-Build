@@ -50,8 +50,8 @@ export const ASSISTANTS: Record<AssistantId, AssistantInfo> = {
     vendor: "Anthropic API",
     method: "Official API with the web search tool turned on.",
     envKey: "ANTHROPIC_API_KEY",
-    // Claude Opus 5.5 by default (~US$0.06). Set CLAUDE_MODEL=claude-haiku-5-5 for ~US$0.017.
-    estCostPerAnswerUsd: 0.06,
+    // Claude Sonnet 5.5 by default, the model most free claude.ai users get (~US$0.045 per answer).
+    estCostPerAnswerUsd: 0.045,
     maxConcurrency: 5,
   },
   deepseek: {

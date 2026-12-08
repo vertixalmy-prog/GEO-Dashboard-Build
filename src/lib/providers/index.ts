@@ -126,8 +126,8 @@ const perplexity: Provider = async ({ prompt, market, countryCode }) => {
 // ---------- Claude (Anthropic SDK + web search tool) ----------
 const claude: Provider = async ({ prompt, market, countryCode }) => {
   const apiKey = requireKey("claude");
-  // Model is configurable. Opus is the strongest; Haiku is about 4x cheaper per answer.
-  const model = env("CLAUDE_MODEL") ?? "claude-opus-5-5";
+  // Sonnet is what most free claude.ai users get, so it best matches what the public sees.
+  const model = env("CLAUDE_MODEL") ?? "claude-sonnet-5-5";
   const client = new Anthropic({ apiKey, maxRetries: 3, timeout: 120_000 });
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
   let text = "";

@@ -1,6 +1,6 @@
 # GEO Dashboard: plan
 
-_Last updated 8 Dec 2026._
+_Last updated 8 Dec 2026 (decisions added)._
 
 ## In plain words
 
@@ -24,16 +24,31 @@ _Last updated 8 Dec 2026._
 
 **Definition of done for the pilot** (from the brief): two real clients, 30+ questions, 3+ assistants, 2+ runs, share of model against 3+ competitors, tone, sources and a fix list, an account lead happy to send the report, and running costs declared per client per month.
 
-### Decisions I need from you
+### Decisions so far
 
-1. **How often to run.** Weekly scheduled runs plus on-demand runs (about US$53 or RM232 per client a month), or 4–5 runs a week (about US$237 or RM1,040 per client a month). I recommend weekly plus on-demand: AI answers do not move much day to day, and weekly gives a clean trend line.
-2. **Which Claude model to track.** Claude Opus 5.5 is the strongest and what many paying users see (about US$0.06 per answer). Claude Haiku 5.5 is about 4 times cheaper. The estimate above uses Opus. Switching to Haiku saves about US$17 per client a month on a weekly schedule.
-3. **The agency email domain** (for example `@agency.com.my`), so only staff can log in.
-4. **Permission to set up the tables in our Supabase project** and to connect the GitHub repo to Vercel.
+- **Claude model:** Claude Sonnet 5.5, the model most free claude.ai users get, so results match what the public sees (about US$0.045 per answer). Change with `CLAUDE_MODEL`.
+- **Run frequency:** recommended weekly scheduled runs plus on-demand runs after big news. About **US$47 (RM206) per client a month**. At 4–5 runs a week it would be about US$211 (RM927). The schedule is a per-client setting, so it can change later without code.
+- **Hosting for the pilot:** start on free tiers (Vercel Hobby, Supabase Free). See the risks below for when we must upgrade.
+- **Login domain:** set with `ALLOWED_EMAIL_DOMAINS`, so it can be filled in once confirmed.
+
+### Still open
+
+- The exact agency email domain for login (for example `vertixal.com`).
+- OK to create the tables in Supabase and connect the repo to Vercel.
+
+### How long a report stays fresh
+
+AI answers move for three reasons, at different speeds:
+
+1. **Random variation** every time you ask. This is why we ask 3 times and show a range. It is noise, not change.
+2. **News and new web pages.** Assistants that search the web (ChatGPT, Gemini, Perplexity, Claude, AI Overviews) pick up new coverage within days. A launch, a crisis or a big campaign can shift answers within a week.
+3. **Model updates.** Vendors update their models every few weeks to months. An update can shift answers overnight, even with no news.
+
+**Working rule:** a report is a fair picture for **about 2–4 weeks** in a quiet period, and **less than a week** around big news about the client or a competitor. So: run weekly to catch shifts, send the client a monthly report, and press "Run now" after any big news. During the pilot we will measure the real figure: after the first few weekly runs, the app compares the week-to-week change against the repeat-to-repeat noise. If weekly changes are mostly noise, we can move to fortnightly runs and halve the cost.
 
 ### Risks I want you to know about
 
-- **Vercel plan.** Vercel's free Hobby plan is for personal, non-commercial use and only runs scheduled jobs once a day. An agency tool needs **Vercel Pro (about US$20 a month per member who deploys)**. Supabase Pro is US$25 a month.
+- **Free tiers are fine for the pilot, with limits.** Vercel Hobby is officially for personal, non-commercial use, and only allows scheduled jobs once a day (background jobs can still run up to 5 minutes each). The app works around this: pressing Run starts the worker straight away and it hands over to itself until the run is done, and a free Supabase scheduled job checks every minute for stuck work. Supabase Free pauses a project after a week with no activity (weekly runs keep it awake) and has 500 MB of storage, which is plenty for the pilot. Before the whole agency uses it, plan for **Vercel Pro (about US$20 a month per member who deploys)** and **Supabase Pro (US$25 a month)**.
 - **Costs grow fast.** Cost = questions × assistants × repeats × runs. Doubling questions doubles cost. The app shows the estimate before anyone adds questions, and slice 3 adds a monthly budget cap per client that pauses runs instead of overspending.
 - **Google AI Overviews has no official API.** We use SerpApi, a paid service that collects Google results, including AI Overviews. This is the standard industry approach, but it is a third party collecting Google pages, so we declare it in every report.
 - **API answers differ a little from the chat apps.** The API with web search is the closest official equivalent to what people see in ChatGPT or Gemini, but it is not identical (personalisation, memory and app features are missing). We say so in the report.
@@ -70,7 +85,7 @@ Assistant adapters: OpenAI · Gemini · Perplexity · Anthropic · DeepSeek · S
 - Temporary failures (rate limit, 5xx, timeout) retry with exponential backoff and jitter, honouring `Retry-After`, up to 4 attempts. Bad keys or out-of-credit errors stop that assistant at once and show an admin-facing message.
 - A run finishes as **done** when all tasks succeed, **partial** when some fail (the dashboard says how many and leaves them out of the maths), **failed** only if most fail.
 - Throughput: with ~15 s per web-search answer and 5 in parallel, one assistant's 90 tasks take about 4.5 minutes, and all assistants run side by side, so a run finishes in about **5–7 minutes**. The progress bar reads `done_tasks / total_tasks` every few seconds.
-- The worker starts immediately when someone presses Run, and Vercel Cron calls it every minute as a safety net and for the weekly schedule.
+- The worker starts immediately when someone presses Run. Each call works for up to ~4.5 minutes, then calls itself again until the queue is empty. A safety net restarts it if a call dies: on Vercel Hobby (cron once a day only) this is a Supabase `pg_cron` job calling the worker every minute; on Vercel Pro it can be a Vercel Cron every minute. The daily cron starts scheduled runs for clients that are due.
 
 ### 100 people at once
 
@@ -112,7 +127,7 @@ Row-level security: a person sees a client's rows only if they are a member of t
 | ChatGPT | OpenAI Responses API | `web_search` tool, location MY | `OPENAI_MODEL` |
 | Gemini | Gemini API `generateContent` | Grounding with Google Search | `GEMINI_MODEL` |
 | Perplexity | Sonar chat completions | always on, location MY | `PERPLEXITY_MODEL` |
-| Claude | Anthropic Messages API (official SDK) | `web_search_20260318` tool | `CLAUDE_MODEL` (default `claude-opus-5-5`) |
+| Claude | Anthropic Messages API (official SDK) | `web_search_20260318` tool | `CLAUDE_MODEL` (default `claude-sonnet-5-5`) |
 | DeepSeek | Chat completions | none: answers from training | `DEEPSEEK_MODEL` |
 | AI Overviews | SerpApi `engine=google`, `gl=my` | n/a | n/a |
 
@@ -132,10 +147,11 @@ Set in Vercel → Project → Settings → Environment Variables. Never commit t
 | `ANTHROPIC_API_KEY` | platform.claude.com → API keys |
 | `DEEPSEEK_API_KEY` | platform.deepseek.com → API keys |
 | `SERPAPI_API_KEY` | serpapi.com → Dashboard |
+| `ALLOWED_EMAIL_DOMAINS` | The agency email domain(s), comma-separated. Only these can log in. |
 | `CRON_SECRET` | Any long random string. Protects the worker route. |
 
 ### Running costs (estimates, 8 Dec 2026 prices)
 
-Per answer, including search fees and tokens: ChatGPT ~US$0.012, Gemini ~US$0.03 (first 5,000 grounded prompts a month free), Perplexity ~US$0.008, Claude ~US$0.06 on Opus or ~US$0.017 on Haiku, DeepSeek ~US$0.004, AI Overviews ~US$0.015 (SerpApi Developer plan, US$75 for 5,000 searches), plus ~US$0.001 to score.
+Per answer, including search fees and tokens: ChatGPT ~US$0.012, Gemini ~US$0.03 (first 5,000 grounded prompts a month free), Perplexity ~US$0.008, Claude ~US$0.045 on Sonnet, DeepSeek ~US$0.004, AI Overviews ~US$0.015 (SerpApi Developer plan, US$75 for 5,000 searches), plus ~US$0.001 to score.
 
-Per pilot client (30 questions × 6 assistants × 3 repeats = 540 answers, ~US$12 a run): **weekly ≈ US$53 (RM232) a month; 4–5 a week ≈ US$237 (RM1,040) a month.** The in-app Running costs page recalculates as questions, assistants or schedules change.
+Per pilot client (30 questions × 6 assistants × 3 repeats = 540 answers, ~US$10.80 a run): **weekly ≈ US$47 (RM206) a month; 4–5 a week ≈ US$211 (RM927) a month.** The in-app Running costs page recalculates as questions, assistants or schedules change.
